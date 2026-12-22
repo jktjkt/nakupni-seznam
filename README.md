@@ -1,13 +1,16 @@
 # Nákupní seznam
 
-Minimalistický nákupní seznam jako PWA, bez serveru a bez sestavování.
-Data zůstávají v `localStorage` v zařízení.
+This is vibe-coded personal slop.
+It is a shopping list for exactly one household, written by an AI and barely looked at by a human.
+There is no support, no roadmap and nothing to see here.
+Please move along.
 
-Seznam jde poslat jako text nebo jako odkaz (`#l=...`), který ho po otevření nabídne přidat nebo nahradit.
+## Notes to self
 
-Aktualizaci aplikace lze vynutit v nabídce (⋯) tlačítkem „Vynutit aktualizaci aplikace“.
-Odregistruje service worker, smaže cache a načte stránku znovu.
-
-Při změně souborů zvyšte `CACHE` v `sw.js` a `VERSION` v `index.html`.
-
-Nasazení: GitHub Pages z větve `master`, kořen repozitáře.
+- It is a static page with no server and no build step, and the UI is in Czech.
+- The list lives in `localStorage` on the device.
+- A list can be shared as text or as a link (`#l=...`), which offers to add to or replace the current list when opened.
+- The service worker is there only so that the app opens without a signal in the shop.
+- When changing any file the app serves, bump `CACHE` in `sw.js` and `VERSION` in `index.html`.
+- If an old version is stuck, use "Vynutit aktualizaci aplikace" in the ⋯ menu, which drops the service worker and its cache and reloads the page.
+- It is deployed by GitHub Pages from the root of the `master` branch.
