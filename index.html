@@ -121,6 +121,9 @@ textarea:focus-visible { outline: 0; }
 <main>
   <header>
     <span aria-hidden="true">Nákup</span>
+    <button id="share" class="icon" aria-label="Sdílet odkaz na seznam">
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 6.5l4-4 4 4M8 10H5v11h14V10h-3"/></svg>
+    </button>
     <button id="menuBtn" class="icon" aria-label="Nabídka" aria-haspopup="dialog">
       <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>
     </button>
@@ -148,7 +151,6 @@ textarea:focus-visible { outline: 0; }
 <div id="toast"><span id="msg" role="status"></span><button id="undo">Vrátit</button></div>
 
 <dialog id="menu" tabindex="-1" aria-label="Nabídka">
-  <button id="share">Sdílet seznam<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 6.5l4-4 4 4M8 10H5v11h14V10h-3"/></svg></button>
   <button id="copyLink">Kopírovat odkaz<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l1-1"/></svg></button>
   <button id="copyText">Kopírovat jako text<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 8h11v13H9zM15 8V3H4v13h5"/></svg></button>
   <button id="pasteClip">Vložit ze schránky<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H5v16h14V5h-4M9 3h6v4H9zM12 11v6M9 14l3 3 3-3"/></svg></button>
@@ -168,7 +170,7 @@ textarea:focus-visible { outline: 0; }
 </dialog>
 <script>
 'use strict';
-const VERSION = '9';
+const VERSION = '10';
 const KEY = 'nakupni-seznam';
 const $ = id => document.getElementById(id);
 let items = [];
@@ -549,10 +551,13 @@ $('undo').onclick = () => {
 };
 $('clearDone').onclick = () => replaceItems(items.filter(i => !i.d), 'Košík vyklizen');
 
+$('share').onclick = async () => {
+  try { await navigator.share({ title: 'Nákupní seznam', url: toLink() }); }
+  catch (e) { if (e.name !== 'AbortError') copyLink(); }
+};
 $('menuBtn').onclick = () => { $('menu').showModal(); $('menu').focus(); };
 ['menu', 'pasteBox'].forEach(id => $(id).addEventListener('click', e => { if (e.target === $(id)) $(id).close(); }));
 const menuItem = (id, fn) => $(id).onclick = () => { $('menu').close(); fn(); };
-menuItem('share', () => navigator.share({ title: 'Nákupní seznam', text: toText(), url: toLink() }).catch(() => {}));
 menuItem('copyLink', copyLink);
 menuItem('copyText', () => copy(toText(), 'Text zkopírován'));
 menuItem('pasteClip', pasteClipboard);
