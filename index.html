@@ -130,7 +130,7 @@ textarea:focus-visible { outline: 0; }
   </form>
   <div id="banner" hidden></div>
   <ul id="list"></ul>
-  <div id="empty"><img src="favicon.svg" width="112" height="112" alt=""><p id="emptyText"></p></div>
+  <div id="empty"><img src="favicon.svg" width="112" height="112" alt=""><p id="emptyText"></p><button id="emptyPaste">Vložit ze schránky</button></div>
   <section id="doneBox">
     <div id="doneHead">
       <h2 id="doneCount"></h2>
@@ -145,7 +145,8 @@ textarea:focus-visible { outline: 0; }
   <button id="share">Sdílet seznam<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 6.5l4-4 4 4M8 10H5v11h14V10h-3"/></svg></button>
   <button id="copyLink">Kopírovat odkaz<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l1-1"/></svg></button>
   <button id="copyText">Kopírovat jako text<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 8h11v13H9zM15 8V3H4v13h5"/></svg></button>
-  <button id="pasteOpen">Vložit více položek<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h9M4 18h9M18 12v8M14 16h8"/></svg></button>
+  <button id="pasteClip">Vložit ze schránky<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H5v16h14V5h-4M9 3h6v4H9zM12 11v6M9 14l3 3 3-3"/></svg></button>
+  <button id="pasteOpen">Napsat více položek<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h9M4 18h9M18 12v8M14 16h8"/></svg></button>
   <button id="clearAll" class="danger">Smazat celý seznam<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/></svg></button>
   <button id="refresh" class="gap"><span>Vynutit aktualizaci<small id="ver"></small></span><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v5h-5"/></svg></button>
 </dialog>
@@ -157,11 +158,11 @@ textarea:focus-visible { outline: 0; }
     <button id="pasteAdd">Přidat</button>
   </div>
   <textarea id="paste" aria-labelledby="pasteLabel"></textarea>
-  <p id="pasteHint">Každá položka na samostatném řádku.</p>
+  <p id="pasteHint">Každá položka na samostatném řádku, nebo odkaz na seznam.</p>
 </dialog>
 <script>
 'use strict';
-const VERSION = '5';
+const VERSION = '6';
 const KEY = 'nakupni-seznam';
 const $ = id => document.getElementById(id);
 let items = [];
@@ -293,6 +294,7 @@ function render() {
   $('done').replaceChildren(...done.map(row));
   $('empty').hidden = todo.length > 0;
   $('emptyText').textContent = done.length ? 'Všechno je v košíku' : 'Seznam je prázdný';
+  $('emptyPaste').hidden = items.length > 0;
   $('doneBox').hidden = !done.length;
   $('doneCount').textContent = 'V košíku (' + done.length + ')';
   ['copyText', 'copyLink', 'clearAll'].forEach(id => $(id).hidden = !items.length);
@@ -303,13 +305,19 @@ function plural(n) {
   return n + (n === 1 ? ' položka' : n >= 2 && n <= 4 ? ' položky' : ' položek');
 }
 
+function parseLines(text) {
+  return text.split(/\r?\n/).map(s => {
+    const m = s.match(/^\s*(?:[-*•]\s*)?(?:\[([ xX]?)\]\s*)?(.*)$/);
+    return { t: m[2].trim(), d: /x/i.test(m[1] || '') };
+  }).filter(i => i.t);
+}
 function addLines(text) {
-  const lines = text.split(/\r?\n/).map(s => s.replace(/^\s*(?:[-*•]|\[[ xX]?\])\s*/, '').trim()).filter(Boolean);
-  if (!lines.length) return 0;
+  const added = parseLines(text);
+  if (!added.length) return 0;
   hideToast();
-  lines.forEach(t => items.push({ t, d: false }));
+  items.push(...added);
   save(); render();
-  return lines.length;
+  return added.length;
 }
 
 function toText() {
@@ -330,12 +338,29 @@ function toLink() {
   const s = items.map(i => (i.d ? '1' : '0') + i.t).join('\n');
   return location.origin + location.pathname + '#l=' + b64e(s);
 }
-function fromHash() {
-  const m = location.hash.match(/^#l=([\w-]+)$/);
+const LINK = /#l=([\w-]+)/;
+function fromLink(text) {
+  const m = text.match(LINK);
   if (!m) return null;
   try {
-    return b64d(m[1]).split('\n').filter(Boolean).map(l => ({ d: l[0] === '1', t: l.slice(1) }));
+    return b64d(m[1]).split('\n').map(l => ({ d: l[0] === '1', t: l.slice(1) })).filter(i => i.t);
   } catch (e) { return null; }
+}
+function fromHash() { return fromLink(location.hash); }
+
+// Takes a shared link, or any text with one item per line.
+function receive(text) {
+  const incoming = LINK.test(text) ? fromLink(text) : parseLines(text);
+  if (!incoming) say('Odkaz je poškozený');
+  else if (!incoming.length) say('Není co vložit');
+  else if (items.length) offerImport(incoming);
+  else replaceItems(incoming, 'Přidáno: ' + plural(incoming.length));
+}
+async function pasteClipboard() {
+  let text;
+  try { text = await navigator.clipboard.readText(); }
+  catch (e) { return openPaste('Vložit položky', ''); }
+  receive(text);
 }
 
 function openPaste(label, text) {
@@ -357,7 +382,7 @@ async function copy(text, ok) {
 function offerImport(incoming) {
   const b = $('banner');
   const p = document.createElement('div');
-  p.textContent = 'Sdílený seznam: ' + plural(incoming.length);
+  p.textContent = 'Vložit seznam: ' + plural(incoming.length);
   const bar = document.createElement('div');
   bar.className = 'bar';
   const mk = (label, fn, cls) => {
@@ -400,10 +425,17 @@ $('add').onsubmit = e => {
   e.preventDefault();
   if (addLines($('new').value)) {
     $('new').value = '';
-    $('list').lastElementChild.scrollIntoView({ block: 'nearest' });
+    $('list').lastElementChild?.scrollIntoView({ block: 'nearest' });
   }
   $('new').focus();
 };
+$('new').addEventListener('paste', e => {
+  const text = e.clipboardData.getData('text');
+  if (!LINK.test(text) && !text.trim().includes('\n')) return;
+  e.preventDefault();
+  receive(text);
+});
+$('emptyPaste').onclick = pasteClipboard;
 $('undo').onclick = () => {
   if (undoItems) items = undoItems;
   hideToast();
@@ -417,6 +449,7 @@ const menuItem = (id, fn) => $(id).onclick = () => { $('menu').close(); fn(); };
 menuItem('share', () => navigator.share({ title: 'Nákupní seznam', text: toText() + '\n\n' + toLink() }).catch(() => {}));
 menuItem('copyLink', () => copy(toLink(), 'Odkaz zkopírován'));
 menuItem('copyText', () => copy(toText(), 'Text zkopírován'));
+menuItem('pasteClip', pasteClipboard);
 menuItem('pasteOpen', () => openPaste('Vložit položky', ''));
 menuItem('clearAll', () => replaceItems([], 'Seznam smazán'));
 menuItem('refresh', forceRefresh);
@@ -455,8 +488,10 @@ addEventListener('scroll', () => document.body.classList.toggle('scrolled', scro
 
 $('pasteClose').onclick = () => $('pasteBox').close();
 $('pasteAdd').onclick = () => {
-  const n = addLines($('paste').value);
+  const text = $('paste').value;
   $('pasteBox').close();
+  if (LINK.test(text)) return receive(text);
+  const n = addLines(text);
   if (n) say('Přidáno: ' + plural(n));
 };
 window.addEventListener('hashchange', () => { const i = fromHash(); if (i) offerImport(i); });
@@ -470,7 +505,7 @@ if ('serviceWorker' in navigator) {
   const sw = navigator.serviceWorker;
   let controlled = !!sw.controller;
   let outdated = false;
-  const busy = () => $('new').value || undoItems || document.querySelector('dialog[open]');
+  const busy = () => $('new').value || undoItems || !$('banner').hidden || document.querySelector('dialog[open]');
   const reloadIfOutdated = () => { if (outdated && !busy()) location.reload(); };
   sw.addEventListener('controllerchange', () => {
     outdated = controlled;
