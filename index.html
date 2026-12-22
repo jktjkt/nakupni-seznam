@@ -406,7 +406,10 @@ function parseLines(text) {
   return text.split(/\r?\n/).map(s => {
     const m = s.match(/^\s*(?:[-*•]\s*)?(?:\[([ xX]?)\]\s*)?(.*)$/);
     return { t: m[2].trim(), d: /x/i.test(m[1] || '') };
-  }).filter(i => i.t);
+  }).filter(i => i.t && !isOwnAddress(i.t));
+}
+function isOwnAddress(s) {
+  return s.replace(/^https?:\/\//, '').split('#')[0] === location.host + location.pathname;
 }
 function addLines(text) {
   const added = parseLines(text);
@@ -458,7 +461,13 @@ function fromLink(text) {
 
 // Takes a shared link, or any text with one item per line.
 function receive(text) {
-  const incoming = LINK.test(text) ? fromLink(text) : parseLines(text);
+  let incoming = LINK.test(text) ? fromLink(text) : parseLines(text);
+  if (!incoming) {
+    // Shared messages carry the list as text too, which helps if the link is damaged.
+    const [before, after] = text.split(/^.*#[ls]=.*$/m).map(parseLines);
+    if (before.length) incoming = before;
+    else if (after.length) incoming = after;
+  }
   if (!incoming) say('Odkaz je poškozený');
   else if (!incoming.length) say('Není co vložit');
   else if (items.length) offerImport(incoming);

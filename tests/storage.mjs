@@ -89,6 +89,18 @@ check('older links still work', await d(`fromLink('https://x/#l=' + b64e('0Čaj\
 await d('replaceItems([], ""); location.hash = "s=0000000abc"');
 await sleep(150);
 check('opening a broken link says so', await d('$("msg").textContent') === 'Odkaz je poškozený' && await stored(d) === '');
+const message = `(() => { items = [{ t: 'Čaj', d: true }, { t: 'Sůl', d: false }]; const r = [toText(), toLink()]; items = []; save(); render(); return r; })()`;
+const now = () => d('items.map(i => i.t + +i.d).join()');
+for (const [label, make] of [
+  ['a cut link', (t, l) => t + '\n\n' + l.slice(0, -5)],
+  ['a cut link placed first', (t, l) => l.slice(0, -5) + '\n\n' + t],
+  ['a link without its data', (t, l) => t + '\n\n' + l.split('#')[0]],
+  ['a good link', (t, l) => t + '\n\n' + l],
+]) {
+  const [t, l] = await d(message);
+  await d('receive(' + JSON.stringify(make(t, l)) + ')');
+  check('message with ' + label + ' gives the whole list', await now() === 'Čaj1,Sůl0');
+}
 check('copied link is also rich text', await d(`(async () => { let w; navigator.clipboard.write = i => { w = i[0]; return Promise.resolve(); }; await copyLink(); const url = toLink(); return await (await w.getType('text/plain')).text() === url && (await (await w.getType('text/html')).text()).includes('href="' + url); })()`));
 
 chrome.kill();
