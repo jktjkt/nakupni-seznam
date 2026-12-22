@@ -179,7 +179,7 @@ textarea:focus-visible { outline: 0; }
 </dialog>
 <script>
 'use strict';
-const VERSION = '10';
+const VERSION = '11';
 const KEY = 'nakupni-seznam';
 const $ = id => document.getElementById(id);
 let items = [];
@@ -404,9 +404,9 @@ function plural(n) {
 
 function parseLines(text) {
   return text.split(/\r?\n/).map(s => {
-    const m = s.match(/^\s*(?:[-*•]\s*)?(?:\[([ xX]?)\]\s*)?(.*)$/);
+    const m = s.replace(/\S+/g, w => isOwnAddress(w) ? '' : w).match(/^\s*(?:[-*•]\s*)?(?:\[([ xX]?)\]\s*)?(.*)$/);
     return { t: m[2].trim(), d: /x/i.test(m[1] || '') };
-  }).filter(i => i.t && !isOwnAddress(i.t));
+  }).filter(i => i.t);
 }
 function isOwnAddress(s) {
   return s.replace(/^https?:\/\//, '').split('#')[0] === location.host + location.pathname;
@@ -464,7 +464,7 @@ function receive(text) {
   let incoming = LINK.test(text) ? fromLink(text) : parseLines(text);
   if (!incoming) {
     // Shared messages carry the list as text too, which helps if the link is damaged.
-    const [before, after] = text.split(/^.*#[ls]=.*$/m).map(parseLines);
+    const [before, after] = text.split(/\S*#[ls]=\S*/).map(parseLines);
     if (before.length) incoming = before;
     else if (after.length) incoming = after;
   }
@@ -580,7 +580,7 @@ $('undo').onclick = () => {
 $('clearDone').onclick = () => replaceItems(items.filter(i => !i.d), 'Košík vyklizen');
 
 $('share').onclick = async () => {
-  try { await navigator.share({ title: 'Nákupní seznam', text: toText(), url: toLink() }); }
+  try { await navigator.share({ title: 'Nákupní seznam', text: toText() + '\n', url: toLink() }); }
   catch (e) { if (e.name !== 'AbortError') copyLink(); }
 };
 $('menuBtn').onclick = () => { $('menu').showModal(); $('menu').focus(); };
@@ -634,6 +634,10 @@ $('pasteAdd').onclick = () => {
   if (n) say('Přidáno: ' + plural(n));
 };
 function openHash() {
+  if (/^#[ls]$/.test(location.hash)) {
+    history.replaceState(null, '', location.pathname);
+    return say('Odkaz je poškozený, zkopírujte celou zprávu');
+  }
   if (!LINK.test(location.hash)) return;
   receive(location.hash);
   if ($('banner').hidden) history.replaceState(null, '', location.pathname);

@@ -70,7 +70,7 @@ await wipe();const pe=t=>ev(`(()=>{const d=new DataTransfer();d.setData('text/pl
 await pe(link);ok('link in add field',await got());ok('plain word pastes normally',await pe('Mouka')===true);
 await ev(`hideToast();items=${keep};save();render()`);
 await ev('navigator.share=d=>{shared=d;return Promise.resolve()};var shared;render()');await sleep(50);await shot('share');
-await cl('#share');ok('share sends the text and the link',await ev('Object.keys(shared).join()=="title,text,url"&&shared.text===toText()&&shared.url===toLink()'));
+await cl('#share');ok('share sends the text and the link',await ev('Object.keys(shared).join()=="title,text,url"&&shared.text===toText()+"\\n"&&shared.url===toLink()'));
 await ev('navigator.share=()=>Promise.reject(new DOMException("","AbortError"));hideToast()');await cl('#share');await sleep(80);ok('cancelled share is silent',await ev('!$("toast").className&&!$("pasteBox").open'));
 await ev('navigator.share=()=>Promise.reject(new DOMException("","NotAllowedError"))');await cl('#share');await sleep(80);ok('failed share copies the link',await ev('$("toast").className=="on"||$("pasteBox").open'));await ev('hideToast();$("pasteBox").close()');
 ok('live dark',await ev('getComputedStyle(document.body).backgroundColor=="rgb(0, 0, 0)"'));await c('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'light'}]});ok('live light',await ev('getComputedStyle(document.body).backgroundColor=="rgb(242, 242, 247)"'));

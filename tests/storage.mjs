@@ -95,12 +95,18 @@ for (const [label, make] of [
   ['a cut link', (t, l) => t + '\n\n' + l.slice(0, -5)],
   ['a cut link placed first', (t, l) => l.slice(0, -5) + '\n\n' + t],
   ['a link without its data', (t, l) => t + '\n\n' + l.split('#')[0]],
+  ['a cut link right after the last item', (t, l) => t + ' ' + l.slice(0, -5)],
+  ['a link without its data after the last item', (t, l) => t + ' ' + l.split('#')[0]],
+  ['a link cut at the equals sign', (t, l) => t + ' ' + l.split('=')[0]],
   ['a good link', (t, l) => t + '\n\n' + l],
 ]) {
   const [t, l] = await d(message);
   await d('receive(' + JSON.stringify(make(t, l)) + ')');
   check('message with ' + label + ' gives the whole list', await now() === 'Čaj1,Sůl0');
 }
+await d('hideToast(); location.hash = "s"');
+await sleep(150);
+check('opening a link cut at the equals sign says so', (await d('$("msg").textContent')).startsWith('Odkaz je poškozený') && !await d('location.hash'));
 check('copied link is also rich text', await d(`(async () => { let w; navigator.clipboard.write = i => { w = i[0]; return Promise.resolve(); }; await copyLink(); const url = toLink(); return await (await w.getType('text/plain')).text() === url && (await (await w.getType('text/html')).text()).includes('href="' + url); })()`));
 
 chrome.kill();
