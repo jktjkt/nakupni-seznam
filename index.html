@@ -50,13 +50,15 @@ li { --x: 0px; position: relative; overflow: hidden; }
 .front { position: relative; background: var(--card); transform: translateX(var(--x)); touch-action: pan-y; }
 li.settle .front { transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
 li:not(:last-child) .front::after { content: ''; position: absolute; left: 54px; right: 0; bottom: 0; border-bottom: .5px solid var(--line); }
-li label { display: flex; align-items: center; gap: 14px; min-height: 50px; padding: 10px 16px 10px 14px; cursor: pointer; }
-li label:active { background: var(--press); }
+.front { display: flex; min-height: 50px; }
+li label { display: flex; align-items: center; padding: 0 14px; cursor: pointer; }
+.text, .edit { flex: 1; min-width: 0; margin: 0; padding: 14px 16px 14px 0; border-radius: 0; background: none; color: inherit; text-align: left; overflow-wrap: anywhere; line-height: 22px; }
+.text { cursor: text; }
+.edit { height: 50px; overflow: hidden; -webkit-user-select: text; user-select: text; }
 li input { appearance: none; -webkit-appearance: none; display: grid; place-items: center; width: 26px; height: 26px; margin: 0; border: 1.5px solid var(--dim); border-radius: 50%; flex: none; cursor: pointer; }
 li input:checked { background: var(--acc); border-color: var(--acc); }
 li input:checked::after { content: ''; width: 6px; height: 11px; margin-top: -3px; border: solid var(--on-acc); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
-li label span { overflow-wrap: anywhere; min-width: 0; }
-#done label span { color: var(--dim); text-decoration: line-through; }
+#done .text { color: var(--dim); text-decoration: line-through; }
 .del { position: absolute; right: 0; top: 0; bottom: 0; width: max(88px, calc(-1 * var(--x))); background: var(--del); color: #fff; border-radius: 0; }
 .del svg { display: none; }
 @media (hover: none) {
@@ -69,7 +71,7 @@ li label span { overflow-wrap: anywhere; min-width: 0; }
   .del { z-index: 1; display: grid; place-items: center; width: 48px; background: none; color: var(--dim); }
   .del svg { display: block; }
   .del span { display: none; }
-  li label { padding-right: 52px; }
+  .text, .edit { padding-right: 52px; }
 }
 #doneHead { display: flex; align-items: center; justify-content: space-between; margin-top: 20px; padding-left: 16px; color: var(--dim); font-size: 15px; }
 #doneHead h2 { font: inherit; margin: 0; }
@@ -166,11 +168,12 @@ textarea:focus-visible { outline: 0; }
 </dialog>
 <script>
 'use strict';
-const VERSION = '7';
+const VERSION = '8';
 const KEY = 'nakupni-seznam';
 const $ = id => document.getElementById(id);
 let items = [];
 let stored = null;
+let editing = null;
 let undoItems = null;
 let toastTimer;
 
@@ -192,6 +195,7 @@ function save() {
 }
 // Other tabs write to the same storage, so pick up their changes before making any here.
 function sync() {
+  if (editing) return;
   let now;
   try { now = localStorage.getItem(KEY); } catch (e) { return; }
   if (now === stored) return;
@@ -239,7 +243,7 @@ function swipeable(li, front, onDelete) {
   let swiping = false;
   let x = 0;
   front.addEventListener('pointerdown', e => {
-    if (!touchUi.matches || !e.isPrimary) return;
+    if (!touchUi.matches || !e.isPrimary || e.target === editing) return;
     start = { px: e.clientX, py: e.clientY, x: openRow === li ? -DEL_WIDTH : 0 };
     swiping = false;
   });
@@ -268,7 +272,10 @@ function swipeable(li, front, onDelete) {
   front.addEventListener('pointerup', end);
   front.addEventListener('pointercancel', end);
   front.addEventListener('click', e => {
-    if (swiping) e.preventDefault();
+    if (swiping) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
     swiping = false;
   }, true);
 }
@@ -283,6 +290,60 @@ function remove(li, it) {
   setTimeout(commit, 220);
 }
 
+function setText(li, t) {
+  li.querySelector('.text').textContent = t;
+  li.querySelector('.text').setAttribute('aria-label', 'Upravit: ' + t);
+  li.querySelector('input').setAttribute('aria-label', t);
+  li.querySelector('.del').setAttribute('aria-label', 'Smazat: ' + t);
+}
+
+function edit(li, it, text) {
+  const box = document.createElement('textarea');
+  box.className = 'edit';
+  box.value = it.t;
+  box.rows = 1;
+  box.enterKeyHint = 'done';
+  box.setAttribute('aria-label', 'Upravit položku');
+  const fit = () => {
+    box.style.height = 'auto';
+    box.style.height = box.scrollHeight + 'px';
+  };
+  // Changes only this row, so that a tap which ends the editing still reaches its target.
+  const finish = keep => {
+    if (editing !== box) return;
+    editing = null;
+    const t = box.value.replace(/\s+/g, ' ').trim();
+    box.replaceWith(text);
+    sync();
+    if (!keep || t === it.t) return;
+    const target = items.includes(it) ? it : items.find(i => i.t === it.t && i.d === it.d);
+    if (!t) {
+      if (target === it) remove(li, it);
+      else if (target) replaceItems(items.filter(i => i !== target), 'Smazáno');
+      return;
+    }
+    hideToast();
+    if (target) target.t = t;
+    else items.push({ t, d: it.d });
+    save();
+    if (target === it) setText(li, t);
+    else render();
+  };
+  box.finish = finish;
+  box.oninput = fit;
+  box.onblur = () => finish(true);
+  box.onkeydown = e => {
+    if (e.isComposing) return;
+    if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+    if (e.key === 'Escape') finish(false);
+  };
+  text.replaceWith(box);
+  editing = box;
+  fit();
+  box.focus();
+  box.setSelectionRange(box.value.length, box.value.length);
+}
+
 function row(it) {
   const li = document.createElement('li');
   const lb = document.createElement('label');
@@ -294,18 +355,19 @@ function row(it) {
     it.d = cb.checked;
     save(); render();
   };
-  const sp = document.createElement('span');
-  sp.textContent = it.t;
-  lb.append(cb, sp);
+  lb.append(cb);
+  const text = document.createElement('button');
+  text.className = 'text';
+  text.onclick = () => edit(li, it, text);
   const front = document.createElement('div');
   front.className = 'front';
-  front.append(lb);
+  front.append(lb, text);
   const del = document.createElement('button');
+  li.append(del, front);
   del.className = 'del';
   del.innerHTML = '<span>Smazat</span><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-  del.setAttribute('aria-label', 'Smazat: ' + it.t);
+  setText(li, it.t);
   del.onclick = () => remove(li, it);
-  li.append(del, front);
   swipeable(li, front, () => remove(li, it));
   return li;
 }
@@ -540,7 +602,10 @@ function openHash() {
 addEventListener('hashchange', openHash);
 addEventListener('storage', sync);
 addEventListener('pageshow', sync);
-document.addEventListener('visibilitychange', sync);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && editing) editing.finish(true);
+  sync();
+});
 ['pointerdown', 'keydown'].forEach(type => document.addEventListener(type, sync, true));
 
 load();
@@ -552,7 +617,7 @@ if ('serviceWorker' in navigator) {
   const sw = navigator.serviceWorker;
   let controlled = !!sw.controller;
   let outdated = false;
-  const busy = () => $('new').value || undoItems || !$('banner').hidden || document.querySelector('dialog[open]');
+  const busy = () => editing || $('new').value || undoItems || !$('banner').hidden || document.querySelector('dialog[open]');
   const reloadIfOutdated = () => { if (outdated && !busy()) location.reload(); };
   sw.addEventListener('controllerchange', () => {
     outdated = controlled;

@@ -38,7 +38,7 @@ let failed = 0;
 const check = (label, ok) => { if (!ok) failed++; console.log(ok ? 'ok  ' : 'FAIL', label); };
 const stored = t => t('JSON.parse(localStorage.getItem(KEY) || "[]").map(i => i.t).join()');
 
-const shown = t => t('[...document.querySelectorAll("li label span")].map(e => e.textContent).join()');
+const shown = t => t('[...document.querySelectorAll("li .text")].map(e => e.textContent).join()');
 
 const old = await tab();
 const other = await tab();
@@ -58,6 +58,11 @@ await b('addLines("Chleba")');
 await sleep(150);
 await a('document.querySelector("#list input").click()');
 check('tick in an older tab keeps items added in a newer one', await stored(a) === 'Mléko,Chleba');
+await a('document.querySelector("#list .text").click()');
+await b('addLines("Mouka")');
+await sleep(150);
+await a('editing.value = "Žitný chleba"; editing.finish(true)');
+check('editing survives a change from another tab', await stored(a) === 'Mléko,Žitný chleba,Mouka');
 await a('replaceItems([], "")');
 await b('addLines("Sýr")');
 await sleep(150);
