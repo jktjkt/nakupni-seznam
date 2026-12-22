@@ -121,7 +121,7 @@ textarea:focus-visible { outline: 0; }
 <main>
   <header>
     <span aria-hidden="true">Nákup</span>
-    <button id="share" class="icon" aria-label="Sdílet odkaz na seznam">
+    <button id="share" class="icon" aria-label="Sdílet seznam">
       <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 6.5l4-4 4 4M8 10H5v11h14V10h-3"/></svg>
     </button>
     <button id="menuBtn" class="icon" aria-label="Nabídka" aria-haspopup="dialog">
@@ -552,7 +552,7 @@ $('undo').onclick = () => {
 $('clearDone').onclick = () => replaceItems(items.filter(i => !i.d), 'Košík vyklizen');
 
 $('share').onclick = async () => {
-  try { await navigator.share({ title: 'Nákupní seznam', url: toLink() }); }
+  try { await navigator.share({ title: 'Nákupní seznam', text: toText(), url: toLink() }); }
   catch (e) { if (e.name !== 'AbortError') copyLink(); }
 };
 $('menuBtn').onclick = () => { $('menu').showModal(); $('menu').focus(); };
