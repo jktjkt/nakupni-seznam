@@ -18,3 +18,4 @@ Please move along.
 - It is deployed by GitHub Pages from the root of the `master` branch, at <https://nakup.kundratovi.cz/>.
 - The list belongs to one exact address, so `http://`, `https://` and any other domain each have their own.
 - The checks in `tests/` need Node.js and Google Chrome, and each file starts with how to run it.
+- `tools/render.mjs` renders the PNG icons and the link preview image.
