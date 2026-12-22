@@ -11,6 +11,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta property="og:title" content="Nákupní seznam">
+<meta property="og:description" content="Klepnutím otevřete seznam">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://jktjkt.github.io/nakupni-seznam/icon-512.png">
 <title>Nákupní seznam</title>
 <style>
 :root { color-scheme: light dark; --bg:#f2f2f7; --card:#fff; --press:#e5e5ea; --fg:#000; --dim:#6b6b70; --line:#d1d1d6; --fill:#e3e3e8; --acc:#2e7d32; --on-acc:#fff; --warn:#d70015; --del:#e0281f; --menu:#fffffff2; --top: env(safe-area-inset-top, 0px); }
@@ -162,18 +166,38 @@ textarea:focus-visible { outline: 0; }
 </dialog>
 <script>
 'use strict';
-const VERSION = '6';
+const VERSION = '7';
 const KEY = 'nakupni-seznam';
 const $ = id => document.getElementById(id);
 let items = [];
+let stored = null;
 let undoItems = null;
 let toastTimer;
 
 function load() {
-  try { items = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { items = []; }
+  items = [];
+  try {
+    stored = localStorage.getItem(KEY);
+    items = JSON.parse(stored) || [];
+  } catch (e) {
+    try { if (stored) localStorage.setItem(KEY + '-broken-' + Date.now(), stored); } catch (e2) {}
+  }
 }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (e) { say('Uložení se nepovedlo'); }
+  const text = JSON.stringify(items);
+  try {
+    localStorage.setItem(KEY, text);
+    stored = text;
+  } catch (e) { say('Uložení se nepovedlo'); }
+}
+// Other tabs write to the same storage, so pick up their changes before making any here.
+function sync() {
+  let now;
+  try { now = localStorage.getItem(KEY); } catch (e) { return; }
+  if (now === stored) return;
+  if (now === null) return save();
+  hideToast();
+  load(); render();
 }
 function say(text, undo = null) {
   undoItems = undo;
@@ -336,7 +360,9 @@ function b64d(s) {
 }
 function toLink() {
   const s = items.map(i => (i.d ? '1' : '0') + i.t).join('\n');
-  return location.origin + location.pathname + '#l=' + b64e(s);
+  const url = location.origin + location.pathname + '#l=' + b64e(s);
+  // Apps leave trailing punctuation out of the links they detect.
+  return /\w$/.test(url) && !url.endsWith('_') ? url : url + '&e';
 }
 const LINK = /#l=([\w-]+)/;
 function fromLink(text) {
@@ -346,7 +372,6 @@ function fromLink(text) {
     return b64d(m[1]).split('\n').map(l => ({ d: l[0] === '1', t: l.slice(1) })).filter(i => i.t);
   } catch (e) { return null; }
 }
-function fromHash() { return fromLink(location.hash); }
 
 // Takes a shared link, or any text with one item per line.
 function receive(text) {
@@ -377,6 +402,19 @@ function openPaste(label, text) {
 async function copy(text, ok) {
   try { await navigator.clipboard.writeText(text); say(ok); }
   catch (e) { openPaste('Zkopírujte ručně', text); }
+}
+
+async function copyLink() {
+  const url = toLink();
+  const blob = (type, text) => ({ [type]: new Blob([text], { type }) });
+  try {
+    await navigator.clipboard.write([new ClipboardItem({
+      ...blob('text/plain', url),
+      ...blob('text/html', '<a href="' + url + '">' + url + '</a>'),
+      ...(ClipboardItem.supports?.('text/uri-list') ? blob('text/uri-list', url) : {}),
+    })]);
+    say('Odkaz zkopírován');
+  } catch (e) { copy(url, 'Odkaz zkopírován'); }
 }
 
 function offerImport(incoming) {
@@ -446,8 +484,8 @@ $('clearDone').onclick = () => replaceItems(items.filter(i => !i.d), 'Košík vy
 $('menuBtn').onclick = () => { $('menu').showModal(); $('menu').focus(); };
 ['menu', 'pasteBox'].forEach(id => $(id).addEventListener('click', e => { if (e.target === $(id)) $(id).close(); }));
 const menuItem = (id, fn) => $(id).onclick = () => { $('menu').close(); fn(); };
-menuItem('share', () => navigator.share({ title: 'Nákupní seznam', text: toText() + '\n\n' + toLink() }).catch(() => {}));
-menuItem('copyLink', () => copy(toLink(), 'Odkaz zkopírován'));
+menuItem('share', () => navigator.share({ title: 'Nákupní seznam', text: toText(), url: toLink() }).catch(() => {}));
+menuItem('copyLink', copyLink);
 menuItem('copyText', () => copy(toText(), 'Text zkopírován'));
 menuItem('pasteClip', pasteClipboard);
 menuItem('pasteOpen', () => openPaste('Vložit položky', ''));
@@ -494,13 +532,22 @@ $('pasteAdd').onclick = () => {
   const n = addLines(text);
   if (n) say('Přidáno: ' + plural(n));
 };
-window.addEventListener('hashchange', () => { const i = fromHash(); if (i) offerImport(i); });
+function openHash() {
+  if (!LINK.test(location.hash)) return;
+  receive(location.hash);
+  if ($('banner').hidden) history.replaceState(null, '', location.pathname);
+}
+addEventListener('hashchange', openHash);
+addEventListener('storage', sync);
+addEventListener('pageshow', sync);
+document.addEventListener('visibilitychange', sync);
+['pointerdown', 'keydown'].forEach(type => document.addEventListener(type, sync, true));
 
 load();
 render();
 $('ver').textContent = 'Verze ' + VERSION;
-const inc = fromHash();
-if (inc) offerImport(inc);
+openHash();
+if (items.length) navigator.storage?.persist?.().catch(() => {});
 if ('serviceWorker' in navigator) {
   const sw = navigator.serviceWorker;
   let controlled = !!sw.controller;

@@ -16,3 +16,4 @@ Please move along.
 - When changing any file the app serves, bump `CACHE` in `sw.js` and `VERSION` in `index.html`.
 - If an old version is stuck, use "Vynutit aktualizaci" (force update) in the ⋯ menu, which drops the service worker and its cache and reloads the page.
 - It is deployed by GitHub Pages from the root of the `master` branch.
+- The checks in `tests/` need Node.js and Google Chrome, and each file starts with how to run it.

@@ -1,0 +1,69 @@
+// Two tabs of the same browser share localStorage; neither may overwrite the other's changes. Run: node tests/storage.mjs
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+
+const root = path.resolve(import.meta.dirname, '..');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const types = { html: 'text/html', js: 'text/javascript', svg: 'image/svg+xml', png: 'image/png', webmanifest: 'application/manifest+json' };
+const server = http.createServer((q, r) => {
+  const p = q.url.split('?')[0] === '/' ? '/index.html' : q.url.split('?')[0];
+  try { const b = fs.readFileSync(root + path.normalize(p)); r.writeHead(200, { 'content-type': types[p.split('.').pop()] }); r.end(b); }
+  catch { r.writeHead(404); r.end(); }
+}).listen(8767, '127.0.0.1');
+const chrome = spawn('google-chrome-stable', ['--headless=new', '--user-data-dir=' + fs.mkdtempSync(os.tmpdir() + '/nakup-'), '--remote-debugging-port=9379', 'about:blank'], { stdio: 'ignore' });
+const api = async (p, method = 'GET') => (await fetch('http://127.0.0.1:9379/json' + p, { method })).json();
+for (let i = 0; i < 50; i++) { try { await api(''); break; } catch { await sleep(200); } }
+
+async function tab(hash = '') {
+  const t = await api('/new?' + encodeURIComponent('http://127.0.0.1:8767/' + hash), 'PUT');
+  const ws = new WebSocket(t.webSocketDebuggerUrl);
+  await new Promise(r => ws.onopen = r);
+  let n = 0;
+  const waiting = {};
+  ws.onmessage = m => { m = JSON.parse(m.data); waiting[m.id]?.(m.result); };
+  await sleep(700);
+  return async e => {
+    const r = await new Promise(done => { waiting[++n] = done; ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression: e, awaitPromise: true, returnByValue: true } })); });
+    if (r.exceptionDetails) console.log('ERR', e, r.exceptionDetails.exception?.description);
+    return r.result.value;
+  };
+}
+let failed = 0;
+const check = (label, ok) => { if (!ok) failed++; console.log(ok ? 'ok  ' : 'FAIL', label); };
+const stored = t => t('JSON.parse(localStorage.getItem(KEY) || "[]").map(i => i.t).join()');
+
+const a = await tab();
+await a('addLines("Mléko")');
+const b = await tab();
+await b('addLines("Chleba")');
+await sleep(150);
+await a('document.querySelector("#list input").click()');
+check('tick in an older tab keeps items added in a newer one', await stored(a) === 'Mléko,Chleba');
+await a('replaceItems([], "")');
+await b('addLines("Sýr")');
+await sleep(150);
+await a('$("undo").click()');
+check('undo does not discard newer changes from another tab', (await stored(a)).includes('Sýr'));
+
+await a('localStorage.setItem(KEY, "{broken")');
+const c = await tab();
+await c('addLines("Vejce")');
+check('unreadable data is kept aside', await c('Object.values(localStorage).includes("{broken")'));
+
+await c('localStorage.removeItem(KEY)');
+await sleep(150);
+check('storage wiped under an open page is written back', (await stored(c)) === 'Vejce');
+await c('replaceItems([], "")');
+await sleep(150);
+const d = await tab('#l=' + Buffer.from('0Čaj\n1Káva').toString('base64url'));
+check('a link opened with an empty list is saved right away', await stored(d) === 'Čaj,Káva' && !await d('location.hash'));
+
+check('links never end in punctuation', await d(`['ž', 'Nůž', 'ab~', 'ab?', 'x'].every(t => { items = [{ t, d: false }]; return /[a-z0-9]$/i.test(toLink()) && fromLink(toLink())[0].t === t; })`));
+check('copied link is also rich text', await d(`(async () => { let w; navigator.clipboard.write = i => { w = i[0]; return Promise.resolve(); }; await copyLink(); const url = toLink(); return await (await w.getType('text/plain')).text() === url && (await (await w.getType('text/html')).text()).includes('href="' + url); })()`));
+
+chrome.kill();
+server.close();
+process.exit(failed ? 1 : 0);

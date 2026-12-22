@@ -1,0 +1,67 @@
+// UI and touch gestures. Run from the repository root: node tests/ui.mjs <directory for screenshots and the browser profile>
+import {spawn} from 'node:child_process'; import fs from 'node:fs';
+const srv=spawn('python3',['-m','http.server','8765','--bind','127.0.0.1'],{stdio:'ignore'});
+const T=process.argv[2], url='http://127.0.0.1:8765/index.html', sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const ch=spawn('google-chrome-stable',['--headless=new','--user-data-dir='+T+'/p'+Date.now(),'--remote-debugging-port=9377','--hide-scrollbars','about:blank'],{stdio:'ignore'});
+let tab; for(let i=0;i<50&&!tab;i++){await sleep(200);try{tab=(await(await fetch('http://127.0.0.1:9377/json')).json()).find(t=>t.type=='page')}catch{}}
+const ws=new WebSocket(tab.webSocketDebuggerUrl); await new Promise(r=>ws.onopen=r);
+let n=0;const w={};ws.onmessage=m=>{m=JSON.parse(m.data);if(m.id)w[m.id](m);else if(m.method=='Runtime.exceptionThrown')console.log('EXC',JSON.stringify(m.params))};
+const c=(method,params={})=>new Promise(r=>{w[++n]=r;ws.send(JSON.stringify({id:n,method,params}))});
+const ev=async e=>{const r=(await c('Runtime.evaluate',{expression:e,awaitPromise:true,returnByValue:true})).result;if(r.exceptionDetails)console.log('ERR',e,r.exceptionDetails.exception?.description);return r.result.value};
+const shot=async f=>{await sleep(300);fs.writeFileSync(`${T}/${f}.png`,Buffer.from((await c('Page.captureScreenshot')).result.data,'base64'))};
+const ok=(l,v)=>console.log(v?'ok  ':'FAIL',l);
+const st=()=>ev('localStorage.getItem(KEY)'), cl=s=>ev(`document.querySelector(${JSON.stringify(s)}).click()`);
+await c('Runtime.enable');await c('Page.enable');await c('Emulation.setDeviceMetricsOverride',{width:375,height:720,deviceScaleFactor:1.5,mobile:true});
+await c('Emulation.setTouchEmulationEnabled',{enabled:true});await c('Page.navigate',{url});await sleep(800);await shot('empty');
+const old='[{"t":"Mléko","d":false},{"t":"Chleba","d":true},{"t":"Rajčata","d":false},{"t":"Něco opravdu dlouhého, co se na jeden řádek telefonu nevejde","d":false}]';
+await ev(`localStorage.setItem(KEY,${JSON.stringify(old)})`);await c('Page.reload');await sleep(800);
+ok('v1 data loads',await ev('$("list").children.length==3&&$("done").children.length==1'));
+await ev('$("new").focus()');await c('Input.insertText',{text:'Vejce'});await cl('#add button');
+ok('add',(await st()).includes('Vejce')&&await ev('$("new").value==""'));
+await cl('#list li input');ok('tick moves',await ev('$("done").children.length==2'));await shot('list');
+let b=await st();await cl('#list li .del');await sleep(400);ok('delete',await st()!=b);await shot('toast');await cl('#undo');ok('undo delete',await st()==b);
+
+const te=(type,x,y)=>c('Input.dispatchTouchEvent',{type,touchPoints:type=='touchEnd'?[]:[{x,y}]});
+const drag=async(x,y,x2,y2)=>{await te('touchStart',x,y);for(let i=1;i<=8;i++){await te('touchMove',x+(x2-x)*i/8,y+(y2-y)*i/8);await sleep(16)}await te('touchEnd')};
+const at=s=>ev(`(()=>{const r=document.querySelector(${JSON.stringify(s)}).getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`);
+const tap=async(x,y)=>{await te('touchStart',x,y);await te('touchEnd');await sleep(350)};
+ok('touch ui',await ev('touchUi.matches'));
+let [,y]=await at('#list li');await drag(300,y,190,y);await sleep(350);ok('swipe opens, no tick',await ev('!!openRow')&&await st()==b);await shot('swipe');
+await tap(200,(await at('#done li'))[1]);ok('tap elsewhere only closes',await ev('!openRow')&&await st()==b);
+await drag(300,y,190,y);await sleep(350);await tap(150,y);ok('tap on open row only closes',await ev('!openRow')&&await st()==b);
+await tap(150,y);ok('tap ticks again',await st()!=b);await ev(`items=${b};save();render()`);
+await drag(300,y,190,y);await sleep(350);await tap(330,y);await sleep(300);ok('tap Smazat',await st()!=b);await cl('#undo');ok('undo',await st()==b);
+await drag(340,y,40,y);await sleep(450);ok('full swipe deletes',await ev('items.length')==JSON.parse(b).length-1);await cl('#undo');
+await drag(200,y,190,y+90);await sleep(200);ok('vertical drag does nothing',await ev('!openRow')&&await st()==b);
+await cl('#menuBtn');await cl('#pasteOpen');await sleep(400);let [sx,sy]=await at('#sheetBar');await drag(sx,sy,sx,sy+40);ok('short drag keeps sheet',await ev('$("pasteBox").open'));await drag(sx,sy,sx,sy+200);ok('drag down closes sheet',await ev('!$("pasteBox").open'));
+await cl('#clearDone');ok('clear done',await ev('items.length==3&&$("doneBox").hidden'));await cl('#undo');ok('undo clear',await st()==b);
+await cl('#menuBtn');await shot('menu');
+await cl('#clearAll');ok('clear all',await st()=='[]');await cl('#undo');ok('undo all',await st()==b);
+await cl('#menuBtn');await cl('#pasteOpen');await ev('$("paste").value="- Sýr\\n[ ] Máslo\\n\\n"');await shot('paste');await cl('#pasteAdd');
+ok('paste',await ev('items.slice(-2).map(i=>i.t).join()=="Sýr,Máslo"&&!$("pasteBox").open'));
+await ev('navigator.clipboard.write=navigator.clipboard.writeText=()=>Promise.reject()');await cl('#menuBtn');await cl('#copyLink');await sleep(100);
+ok('copy fallback',await ev('$("pasteBox").open&&$("paste").value==toLink()&&$("paste").selectionEnd>20'));await cl('#pasteClose');
+await ev('location.hash="l="+b64e("0Čaj\\n1Káva")');await sleep(200);await shot('import');
+b=await st();await cl('#banner .danger');ok('replace',await ev('items.length==2&&items[1].d&&!location.hash'));await cl('#undo');ok('undo replace',await st()==b);
+await ev('location.hash="l="+b64e("0Čaj\\n0Vejce")');await sleep(200);await cl('#banner .main');ok('merge dedups',await ev(`items.length==${JSON.parse(b).length+1}`));
+await c('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'dark'}]});await ev('hideToast()');await shot('dark');
+
+const clip=async t=>{await ev(`navigator.clipboard.readText=()=>Promise.resolve(${JSON.stringify(t)})`)};const keep=await st();
+await ev('items=[{t:"Čaj",d:false},{t:"Káva",d:true}];save();render()');const link=await ev('toLink()'),text=await ev('toText()'),want=await st();
+const wipe=()=>ev('hideToast();$("banner").hidden=true;items=[];save();render()');const got=async()=>JSON.stringify(JSON.parse(await st()).map(i=>({t:i.t,d:i.d})))==want;
+await wipe();await shot('empty2');
+for(const [l,t] of [['link',link],['text, ticks kept',text],['shared text+link',text+'\n\n'+link]]){await wipe();await clip(t);await cl('#emptyPaste');await sleep(80);ok('clipboard '+l,await got())}
+await clip('0');await ev('items=[{t:"Sůl",d:false}];save();render()');await clip(link);await cl('#menuBtn');await cl('#pasteClip');await sleep(80);
+ok('non-empty list asks first',await ev('!$("banner").hidden&&items.length==1'));await cl('#banner .danger');ok('then replaces',await got());
+await wipe();await clip('https://x/#l=A');await cl('#emptyPaste');await sleep(80);ok('broken link reported',await st()=='[]'&&await ev('$("msg").textContent.includes("poškozený")'));
+await clip('  ');await cl('#emptyPaste');await sleep(80);ok('empty clipboard',await st()=='[]');
+await ev('navigator.clipboard.readText=()=>Promise.reject()');await cl('#emptyPaste');await sleep(80);ok('denied opens sheet',await ev('$("pasteBox").open'));
+await ev(`$("paste").value=${JSON.stringify(link)}`);await cl('#pasteAdd');ok('link in sheet',await got());
+await wipe();const pe=t=>ev(`(()=>{const d=new DataTransfer();d.setData('text/plain',${JSON.stringify(t)});return $('new').dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,cancelable:true}))})()`);
+await pe(link);ok('link in add field',await got());ok('plain word pastes normally',await pe('Mouka')===true);
+await ev(`hideToast();items=${keep};save();render()`);
+ok('live dark',await ev('getComputedStyle(document.body).backgroundColor=="rgb(0, 0, 0)"'));await c('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'light'}]});ok('live light',await ev('getComputedStyle(document.body).backgroundColor=="rgb(242, 242, 247)"'));
+await c('Emulation.setDeviceMetricsOverride',{width:320,height:600,deviceScaleFactor:1,mobile:true});ok('no overflow at 320',await ev('document.documentElement.scrollWidth<=320'));
+await sleep(500);await c('Network.enable');await c('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
+srv.kill();await c('Page.reload');await sleep(1000);ok('offline reload',await ev('typeof VERSION!="undefined"&&/^\\d+$/.test(VERSION)&&items.length>0'));
+ws.close();ch.kill();
