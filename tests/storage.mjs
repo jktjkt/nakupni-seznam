@@ -83,6 +83,12 @@ const d = await tab('#l=' + Buffer.from('0Čaj\n1Káva').toString('base64url'));
 check('a link opened with an empty list is saved right away', await stored(d) === 'Čaj,Káva' && !await d('location.hash'));
 
 check('links never end in punctuation', await d(`['ž', 'Nůž', 'ab~', 'ab?', 'x'].every(t => { items = [{ t, d: false }]; return /[a-z0-9]$/i.test(toLink()) && fromLink(toLink())[0].t === t; })`));
+check('a link cut short anywhere is rejected', await d(`(() => { items = [{ t: 'Čaj', d: true }, { t: 'Žitný chléb', d: false }, { t: 'Nůž', d: false }]; const l = toLink(), all = JSON.stringify(fromLink(l)); for (let i = l.indexOf('#s=') + 3; i < l.length; i++) { const r = fromLink(l.slice(0, i)); if (r && JSON.stringify(r) !== all) return false; } return all === JSON.stringify(items.map(i => ({ d: i.d, t: i.t }))); })()`));
+check('a changed character is rejected', await d(`(() => { const l = toLink(), i = l.indexOf('#s=') + 15; return fromLink(l.slice(0, i) + (l[i] === 'A' ? 'B' : 'A') + l.slice(i + 1)) === null; })()`));
+check('older links still work', await d(`fromLink('https://x/#l=' + b64e('0Čaj\\n1Káva')).map(i => i.t + +i.d).join()`) === 'Čaj0,Káva1');
+await d('replaceItems([], ""); location.hash = "s=0000000abc"');
+await sleep(150);
+check('opening a broken link says so', await d('$("msg").textContent') === 'Odkaz je poškozený' && await stored(d) === '');
 check('copied link is also rich text', await d(`(async () => { let w; navigator.clipboard.write = i => { w = i[0]; return Promise.resolve(); }; await copyLink(); const url = toLink(); return await (await w.getType('text/plain')).text() === url && (await (await w.getType('text/html')).text()).includes('href="' + url); })()`));
 
 chrome.kill();

@@ -9,7 +9,7 @@ Please move along.
 
 - It is a static page with no server and no build step, and the UI is in Czech.
 - The list lives in `localStorage` on the device.
-- A list can be shared as text or as a link (`#l=...`), which offers to add to or replace the current list when opened.
+- A list can be shared as text or as a link (`#s=...`, with a checksum), which offers to add to or replace the current list when opened.
 - On iOS, the home screen app does not share storage with Safari and links always open in Safari.
   To move a list into the app, use "Kopírovat odkaz" (copy link) in Safari and "Vložit ze schránky" (paste from clipboard) in the app.
 - The service worker is there only so that the app opens without a signal in the shop.

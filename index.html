@@ -431,18 +431,28 @@ function b64d(s) {
   const r = atob(s);
   return new TextDecoder().decode(Uint8Array.from(r, c => c.charCodeAt(0)));
 }
+function checksum(s) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+  return h.toString(36).padStart(SUM_LENGTH, '0');
+}
 function toLink() {
   const s = items.map(i => (i.d ? '1' : '0') + i.t).join('\n');
-  const url = location.origin + location.pathname + '#l=' + b64e(s);
+  const data = b64e(s);
+  const url = location.origin + location.pathname + '#s=' + checksum(data) + data;
   // Apps leave trailing punctuation out of the links they detect.
   return /\w$/.test(url) && !url.endsWith('_') ? url : url + '&e';
 }
-const LINK = /#l=([\w-]+)/;
+// #s= starts with a checksum, so that a link cut short is recognized. #l= is the older form without it.
+const LINK = /#([ls])=([\w-]*)/;
+const SUM_LENGTH = 7;
 function fromLink(text) {
   const m = text.match(LINK);
   if (!m) return null;
+  const data = m[1] === 's' ? m[2].slice(SUM_LENGTH) : m[2];
+  if (m[1] === 's' && checksum(data) !== m[2].slice(0, SUM_LENGTH)) return null;
   try {
-    return b64d(m[1]).split('\n').map(l => ({ d: l[0] === '1', t: l.slice(1) })).filter(i => i.t);
+    return b64d(data).split('\n').map(l => ({ d: l[0] === '1', t: l.slice(1) })).filter(i => i.t);
   } catch (e) { return null; }
 }
 
