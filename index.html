@@ -423,12 +423,6 @@ function addLines(text) {
 function toText() {
   return items.map(i => (i.d ? '[x] ' : '[ ] ') + i.t).join('\n');
 }
-function b64e(s) {
-  const b = new TextEncoder().encode(s);
-  let r = '';
-  b.forEach(c => r += String.fromCharCode(c));
-  return btoa(r).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
 function b64d(s) {
   s = s.replace(/-/g, '+').replace(/_/g, '/');
   const r = atob(s);
@@ -439,24 +433,148 @@ function checksum(s) {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
   return h.toString(36).padStart(SUM_LENGTH, '0');
 }
-function toLink() {
-  const s = items.map(i => (i.d ? '1' : '0') + i.t).join('\n');
-  const data = b64e(s);
-  const url = location.origin + location.pathname + '#s=' + checksum(data) + data;
-  // Apps leave trailing punctuation out of the links they detect.
-  return /\w$/.test(url) && !url.endsWith('_') ? url : url + '&e';
+
+// Links hold the list packed by an arithmetic coder which predicts each bit from up to three previous bytes.
+// It starts out trained on the text below. Changing the text or any number here makes existing links unreadable.
+// Only basic arithmetic is used, as its results are the same in all browsers.
+const PRIMER = 'mléko 2 l,chléb,rohlíky 10 ks,máslo 250 g,vejce 10 ks,sýr eidam 200 g,tvaroh,jogurty bílé 4 ks,smetana ke šlehání,zakysaná smetana,šunka 150 g,salám,' +
+  'kuřecí prsa 1 kg,mleté maso 500 g,hovězí maso,vepřová kýta,párky,slanina,losos,tuňák v konzervě,brambory 2 kg,cibule 1 kg,česnek,mrkev,rajčata,' +
+  'okurka salátová,paprika červená,salát ledový,brokolice,žampiony,jablka 1 kg,banány,citrony,hrušky,jahody,mouka hladká 1 kg,mouka polohrubá,' +
+  'cukr krupice,cukr moučka,sůl,pepř mletý,olej řepkový 1 l,olivový olej,rýže,těstoviny špagety,čočka,fazole,kečup,hořčice,rajčatový protlak,' +
+  'kypřicí prášek,vanilkový cukr,čokoláda hořká,sušenky,káva zrnková,čaj černý,džus pomerančový,minerálka 6 lahví,pivo,víno bílé,víno červené,' +
+  'toaletní papír,papírové kapesníky,prací prášek,prostředek na nádobí,pytle na odpadky,mýdlo,šampon,zubní pasta,granule pro kočku,sklenice medu,' +
+  'balení malé,velký';
+function packModel() {
+  const WEIGHT = [1, 3, 9, 27];
+  const cells = new Map();
+  let used = [];
+  let past = [0, 0, 0];
+  let partial = 1;
+  const model = {
+    predict() {
+      used = [];
+      let sum = 0, total = 0, context = 0;
+      for (let order = 0; order < 4; order++) {
+        if (order) context = context * 256 + past[order - 1];
+        const key = (context * 256 + partial) * 4 + order;
+        let cell = cells.get(key);
+        if (!cell) cells.set(key, cell = { p: 32768, n: 0 });
+        used.push(cell);
+        const sure = (cell.p - 32768) / 32768;
+        const weight = WEIGHT[order] * cell.n * (0.25 + sure * sure);
+        sum += weight * cell.p;
+        total += weight;
+      }
+      return Math.min(65024, Math.max(512, total ? Math.floor(sum / total) : 32768));
+    },
+    update(bit) {
+      for (const cell of used) {
+        cell.p += Math.trunc(((bit ? 65535 : 0) - cell.p) / (cell.n + 1.125));
+        if (cell.n < 30) cell.n++;
+      }
+      partial = partial * 2 + bit;
+      if (partial > 255) {
+        past = [partial - 256, past[0], past[1]];
+        partial = 1;
+      }
+    },
+  };
+  for (const byte of new TextEncoder().encode(PRIMER.split(',').map(t => '0' + t + '\n').join('') + '1mléko\n1chléb\n')) {
+    for (let i = 7; i >= 0; i--) { model.predict(); model.update(byte >> i & 1); }
+  }
+  return model;
 }
-// #s= starts with a checksum, so that a link cut short is recognized. #l= is the older form without it.
-const LINK = /#([ls])=([\w-]*)/;
+const split = (lo, hi, p) => lo + Math.floor((hi - lo) * p / 65536);
+function pack(bytes) {
+  const model = packModel();
+  const out = [];
+  let lo = 0, hi = 0xffffffff;
+  for (const byte of [...bytes, 0]) {
+    for (let i = 7; i >= 0; i--) {
+      const bit = byte >> i & 1;
+      const mid = split(lo, hi, model.predict());
+      if (bit) hi = mid; else lo = mid + 1;
+      model.update(bit);
+      while ((lo ^ hi) >>> 24 === 0) {
+        out.push(hi >>> 24);
+        lo = lo << 8 >>> 0;
+        hi = (hi << 8 | 255) >>> 0;
+      }
+    }
+  }
+  // The shortest ending that falls between lo and hi; missing bytes are read as zeros.
+  for (let n = 0; n <= 4; n++) {
+    const unit = [4294967296, 16777216, 65536, 256, 1][n];
+    const end = Math.ceil(lo / unit) * unit;
+    if (end > hi) continue;
+    for (let i = 0; i < n; i++) out.push(end >>> (24 - 8 * i) & 255);
+    break;
+  }
+  return out;
+}
+function unpack(bytes) {
+  const model = packModel();
+  const out = [];
+  let lo = 0, hi = 0xffffffff, x = 0, at = 0;
+  const next = () => { x = (x << 8 | (bytes[at++] || 0)) >>> 0; };
+  for (let i = 0; i < 4; i++) next();
+  while (at <= bytes.length + 8) {
+    let byte = 0;
+    for (let i = 0; i < 8; i++) {
+      const mid = split(lo, hi, model.predict());
+      const bit = x <= mid ? 1 : 0;
+      if (bit) hi = mid; else lo = mid + 1;
+      model.update(bit);
+      byte = byte * 2 + bit;
+      while ((lo ^ hi) >>> 24 === 0) {
+        lo = lo << 8 >>> 0;
+        hi = (hi << 8 | 255) >>> 0;
+        next();
+      }
+    }
+    if (!byte) return Uint8Array.from(out);
+    out.push(byte);
+  }
+  return null;
+}
+const DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+function hash24(bytes) {
+  let h = 0x811c9dc5;
+  for (const b of bytes) h = Math.imul(h ^ b, 0x01000193) >>> 0;
+  return [h >>> 16 & 255, h >>> 8 & 255, h & 255];
+}
+// Letters and digits only, because iOS apps end a link at some of the other characters.
+function encodeList(text) {
+  const bytes = new TextEncoder().encode(text.replace(/\0/g, ''));
+  let n = BigInt('0x1' + [...hash24(bytes), ...pack(bytes)].map(b => b.toString(16).padStart(2, '0')).join(''));
+  let r = '';
+  for (; n; n /= 62n) r = DIGITS[Number(n % 62n)] + r;
+  return r;
+}
+function decodeList(s) {
+  let n = 0n;
+  for (const c of s) n = n * 62n + BigInt(DIGITS.indexOf(c));
+  const hex = n.toString(16);
+  if (hex[0] !== '1' || hex.length < 7 || hex.length % 2 === 0) return null;
+  const data = hex.slice(1).match(/../g).map(h => parseInt(h, 16));
+  const bytes = unpack(data.slice(3));
+  return bytes && hash24(bytes).every((b, i) => b === data[i]) ? new TextDecoder().decode(bytes) : null;
+}
+function toLink() {
+  return location.origin + location.pathname + '#z' + encodeList(items.map(i => (i.d ? '1' : '0') + i.t).join('\n'));
+}
+// Links used to be #l= and base64, then #s= with a checksum in front.
+const LINK = /:\/\/\S*#z([0-9A-Za-z]*)|#([ls])=([\w-]*)/;
 const SUM_LENGTH = 7;
 function fromLink(text) {
-  const m = text.match(LINK);
-  if (!m) return null;
-  const data = m[1] === 's' ? m[2].slice(SUM_LENGTH) : m[2];
-  if (m[1] === 's' && checksum(data) !== m[2].slice(0, SUM_LENGTH)) return null;
+  const [, packed, kind, data] = text.match(LINK);
+  let list = null;
   try {
-    return b64d(data).split('\n').map(l => ({ d: l[0] === '1', t: l.slice(1) })).filter(i => i.t);
-  } catch (e) { return null; }
+    if (packed !== undefined) list = decodeList(packed);
+    else if (kind === 'l') list = b64d(data);
+    else if (checksum(data.slice(SUM_LENGTH)) === data.slice(0, SUM_LENGTH)) list = b64d(data.slice(SUM_LENGTH));
+  } catch (e) {}
+  return list === null ? null : list.split('\n').map(l => ({ d: l[0] === '1', t: l.slice(1) })).filter(i => i.t);
 }
 
 // Takes a shared link, or any text with one item per line.
@@ -464,7 +582,7 @@ function receive(text) {
   let incoming = LINK.test(text) ? fromLink(text) : parseLines(text);
   if (!incoming) {
     // Shared messages carry the list as text too, which helps if the link is damaged.
-    const [before, after] = text.split(/\S*#[ls]=\S*/).map(parseLines);
+    const [before, after] = text.split(/\S*(?::\/\/\S*#z|#[ls]=)\S*/).map(parseLines);
     if (before.length) incoming = before;
     else if (after.length) incoming = after;
   }
@@ -638,8 +756,8 @@ function openHash() {
     history.replaceState(null, '', location.pathname);
     return say('Odkaz je poškozený, zkopírujte celou zprávu');
   }
-  if (!LINK.test(location.hash)) return;
-  receive(location.hash);
+  if (!LINK.test(location.href)) return;
+  receive(location.href);
   if ($('banner').hidden) history.replaceState(null, '', location.pathname);
 }
 addEventListener('hashchange', openHash);

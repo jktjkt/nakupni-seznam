@@ -50,9 +50,9 @@ await cl('#menuBtn');await cl('#pasteOpen');await ev('$("paste").value="- Sýr\\
 ok('paste',await ev('items.slice(-2).map(i=>i.t).join()=="Sýr,Máslo"&&!$("pasteBox").open'));
 await ev('navigator.clipboard.write=navigator.clipboard.writeText=()=>Promise.reject()');await cl('#menuBtn');await cl('#copyLink');await sleep(100);
 ok('copy fallback',await ev('$("pasteBox").open&&$("paste").value==toLink()&&$("paste").selectionEnd>20'));await cl('#pasteClose');
-await ev('location.hash="l="+b64e("0Čaj\\n1Káva")');await sleep(200);await shot('import');
+await ev('location.hash="l=MMSMYWoKMUvDoXZh"');await sleep(200);await shot('import');
 b=await st();await cl('#banner .danger');ok('replace',await ev('items.length==2&&items[1].d&&!location.hash'));await cl('#undo');ok('undo replace',await st()==b);
-await ev('location.hash="l="+b64e("0Čaj\\n0Vejce")');await sleep(200);await cl('#banner .main');ok('merge dedups',await ev(`items.length==${JSON.parse(b).length+1}`));
+await ev('location.hash="l=MMSMYWoKMFZlamNl"');await sleep(200);await cl('#banner .main');ok('merge dedups',await ev(`items.length==${JSON.parse(b).length+1}`));
 await c('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'dark'}]});await ev('hideToast()');await shot('dark');
 
 const clip=async t=>{await ev(`navigator.clipboard.readText=()=>Promise.resolve(${JSON.stringify(t)})`)};const keep=await st();
