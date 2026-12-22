@@ -1,4 +1,4 @@
-const CACHE = 'nakupni-seznam-1';
+const CACHE = 'nakupni-seznam-2';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
