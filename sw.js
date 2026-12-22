@@ -17,6 +17,7 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   url.search = '';
   const network = fetch(e.request, { cache: 'no-cache' }).then(async r => {
+    if (r.type === 'opaqueredirect') return r;
     if (!r.ok) throw r;
     const copy = r.clone();
     const cache = await caches.open(CACHE);

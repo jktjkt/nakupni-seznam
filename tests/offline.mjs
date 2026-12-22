@@ -12,6 +12,7 @@ let mode = 'ok';
 const server = http.createServer((q, r) => {
   if (mode === 'hang') return;
   if (mode === 'dead') return q.socket.destroy();
+  if (mode === 'moved' && !q.url.startsWith('/index.html')) { r.writeHead(301, { location: '/index.html?moved' }); return r.end(); }
   if (mode === 'error') { r.writeHead(503, { 'content-type': 'text/html' }); return r.end('503'); }
   const p = q.url.split('?')[0] === '/' ? '/index.html' : q.url.split('?')[0];
   try { const b = fs.readFileSync(root + path.normalize(p)); r.writeHead(200, { 'content-type': types[p.split('.').pop()] }); r.end(b); }
@@ -49,6 +50,10 @@ for (const [m, label, wait] of [['dead', 'without a signal', 1500], ['error', 'w
   mode = m;
   check('opens ' + label, await opens(wait));
 }
+server.closeAllConnections();
+mode = 'moved';
+await opens(1500);
+check('follows a redirect to a new address', await run('location.search') === '?moved');
 mode = 'ok';
 await opens(1000);
 await run('Promise.all([1, 2, 3].map(i => fetch("./?r=" + i))).then(() => 0)');
