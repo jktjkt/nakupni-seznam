@@ -27,13 +27,29 @@ async function tab(hash = '') {
   await sleep(700);
   return async e => {
     const r = await new Promise(done => { waiting[++n] = done; ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression: e, awaitPromise: true, returnByValue: true } })); });
-    if (r.exceptionDetails) console.log('ERR', e, r.exceptionDetails.exception?.description);
+    if (r.exceptionDetails) {
+      console.log('ERR', e, r.exceptionDetails.exception?.description);
+      return undefined;
+    }
     return r.result.value;
   };
 }
 let failed = 0;
 const check = (label, ok) => { if (!ok) failed++; console.log(ok ? 'ok  ' : 'FAIL', label); };
 const stored = t => t('JSON.parse(localStorage.getItem(KEY) || "[]").map(i => i.t).join()');
+
+const shown = t => t('[...document.querySelectorAll("li label span")].map(e => e.textContent).join()');
+
+const old = await tab();
+const other = await tab();
+await other('addLines("Rohlíky")');
+await sleep(150);
+check('a tab opened while the list was empty shows items added elsewhere', await shown(old) === 'Rohlíky');
+// iOS freezes background tabs, which then get no storage event.
+await old('items = []; stored = "[]"; render(); document.dispatchEvent(new Event("visibilitychange"))');
+check('so does a tab that was frozen, once it is visible again', await shown(old) === 'Rohlíky');
+await other('replaceItems([], "")');
+await sleep(150);
 
 const a = await tab();
 await a('addLines("Mléko")');
