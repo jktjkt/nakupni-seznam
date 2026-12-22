@@ -3,97 +3,134 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Nákup">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <title>Nákupní seznam</title>
 <style>
-:root { color-scheme: light dark; --bg:#fff; --fg:#111; --dim:#6b6b70; --line:#e5e5ea; --fill:#f2f2f5; --acc:#2e7d32; --on-acc:#fff; --warn:#c62828; }
-@media (prefers-color-scheme: dark) { :root { --bg:#000; --fg:#f2f2f7; --dim:#98989f; --line:#2c2c2e; --fill:#1c1c1e; --acc:#66bb6a; --on-acc:#000; --warn:#ef5350; } }
+:root { color-scheme: light dark; --bg:#f2f2f7; --card:#fff; --press:#e5e5ea; --fg:#000; --dim:#6b6b70; --line:#d1d1d6; --fill:#e3e3e8; --acc:#2e7d32; --on-acc:#fff; --warn:#d70015; --del:#e0281f; --menu:#fffffff2; --top: env(safe-area-inset-top, 0px); }
+@media (prefers-color-scheme: dark) { :root { --bg:#000; --card:#1c1c1e; --press:#2c2c2e; --fg:#fff; --dim:#98989f; --line:#38383a; --fill:#1c1c1e; --acc:#66bb6a; --on-acc:#000; --warn:#ff6961; --del:#d92c23; --menu:#2c2c2ef2; } }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 html, body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.3 -apple-system, system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
-main { max-width: 560px; margin: 0 auto; padding: 0 16px calc(96px + env(safe-area-inset-bottom)); }
+main { max-width: 600px; margin: 0 auto; padding: 0 16px calc(96px + env(safe-area-inset-bottom)); }
 :focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
-button { font: inherit; color: var(--acc); background: none; border: 0; border-radius: 12px; min-height: 44px; padding: 0 12px; cursor: pointer; touch-action: manipulation; }
+button { font: inherit; color: var(--acc); background: none; border: 0; border-radius: 10px; min-height: 44px; padding: 0 12px; cursor: pointer; touch-action: manipulation; }
+button:active { opacity: .5; }
 button.danger { color: var(--warn); }
 button.main { background: var(--acc); color: var(--on-acc); font-weight: 600; }
-svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+svg { display: block; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.icon { display: grid; place-items: center; width: 44px; padding: 0; flex: none; }
 
-header { position: sticky; top: 0; z-index: 1; background: var(--bg); padding: calc(12px + env(safe-area-inset-top)) 0 8px; }
-.title { display: flex; align-items: center; justify-content: space-between; }
-h1 { font-size: 26px; margin: 0; }
-.icon { display: grid; place-items: center; width: 44px; padding: 0; color: var(--dim); flex: none; }
-#menuBtn { margin-right: -10px; color: var(--fg); }
+header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: flex-end; height: calc(44px + var(--top)); padding-top: var(--top); margin: 0 -16px; background: var(--bg); }
+header span { position: absolute; left: 0; right: 0; text-align: center; font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.scrolled header span { opacity: 1; }
+#menuBtn { margin-right: 8px; }
 #menuBtn svg { stroke-width: 3.5; }
-#add { display: flex; margin-top: 8px; background: var(--fill); border-radius: 14px; }
-#add:focus-within { box-shadow: 0 0 0 2px var(--acc); }
-#new { flex: 1; min-width: 0; height: 52px; font: inherit; padding: 0 0 0 16px; border: 0; outline: 0; background: none; color: inherit; }
+h1 { font-size: 34px; line-height: 41px; letter-spacing: .01em; margin: 0; }
+#add { position: sticky; top: calc(44px + var(--top)); z-index: 1; margin: 0 -16px 8px; padding: 8px 16px; background: var(--bg); }
+.scrolled #add { box-shadow: 0 .5px 0 var(--line); }
+#field { display: flex; align-items: center; background: var(--fill); border-radius: 12px; }
+#new { flex: 1; min-width: 0; height: 48px; font: inherit; padding: 0 0 0 16px; border: 0; outline: 0; background: none; color: inherit; caret-color: var(--acc); }
 #new::placeholder { color: var(--dim); opacity: 1; }
-#add button { width: 44px; margin: 4px; }
+#add button { width: 36px; min-height: 36px; margin: 6px; border-radius: 50%; }
 #add:has(#new:placeholder-shown) button { background: none; color: var(--dim); }
 
-ul { list-style: none; margin: 0; padding: 0; }
-li { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
-li:last-child { border-bottom: 0; }
-li label { flex: 1; display: flex; align-items: center; gap: 14px; min-height: 54px; padding: 8px 0; min-width: 0; cursor: pointer; }
-li input { appearance: none; -webkit-appearance: none; display: grid; place-items: center; width: 26px; height: 26px; margin: 0; border: 2px solid var(--dim); border-radius: 50%; flex: none; cursor: pointer; }
+ul { list-style: none; margin: 0; padding: 0; border-radius: 12px; overflow: hidden; background: var(--card); }
+li { --x: 0px; position: relative; overflow: hidden; }
+.front { position: relative; background: var(--card); transform: translateX(var(--x)); touch-action: pan-y; }
+li.settle .front { transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
+li:not(:last-child) .front::after { content: ''; position: absolute; left: 54px; right: 0; bottom: 0; border-bottom: .5px solid var(--line); }
+li label { display: flex; align-items: center; gap: 14px; min-height: 50px; padding: 10px 16px 10px 14px; cursor: pointer; }
+li label:active { background: var(--press); }
+li input { appearance: none; -webkit-appearance: none; display: grid; place-items: center; width: 26px; height: 26px; margin: 0; border: 1.5px solid var(--dim); border-radius: 50%; flex: none; cursor: pointer; }
 li input:checked { background: var(--acc); border-color: var(--acc); }
 li input:checked::after { content: ''; width: 6px; height: 11px; margin-top: -3px; border: solid var(--on-acc); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
-li span { overflow-wrap: anywhere; min-width: 0; }
-#done span { color: var(--dim); text-decoration: line-through; }
-li .icon { margin-right: -12px; }
-#doneHead { display: flex; align-items: center; justify-content: space-between; margin-top: 20px; color: var(--dim); font-size: 15px; }
+li label span { overflow-wrap: anywhere; min-width: 0; }
+#done label span { color: var(--dim); text-decoration: line-through; }
+.del { position: absolute; right: 0; top: 0; bottom: 0; width: max(88px, calc(-1 * var(--x))); background: var(--del); color: #fff; border-radius: 0; }
+.del svg { display: none; }
+@media (hover: none) {
+  .front { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  li:not(.swiped) .del:not(:focus-visible) { opacity: 0; }
+  li.settle .del { transition: width .25s cubic-bezier(.2, .8, .2, 1), opacity 0s .25s; }
+  li:has(.del:focus-visible) { --x: -88px; }
+}
+@media (hover: hover) {
+  .del { z-index: 1; display: grid; place-items: center; width: 48px; background: none; color: var(--dim); }
+  .del svg { display: block; }
+  .del span { display: none; }
+  li label { padding-right: 52px; }
+}
+#doneHead { display: flex; align-items: center; justify-content: space-between; margin-top: 20px; padding-left: 16px; color: var(--dim); font-size: 15px; }
 #doneHead h2 { font: inherit; margin: 0; }
-#doneHead button { margin-right: -12px; }
-#empty { color: var(--dim); padding: 64px 0; margin: 0; text-align: center; }
+#empty { color: var(--dim); padding: 48px 0 32px; text-align: center; }
+#empty p { margin: 16px 0 0; }
 
-#banner { background: var(--fill); border-radius: 14px; padding: 14px 16px; margin: 8px 0; }
+#banner { background: var(--card); border-radius: 12px; padding: 14px 16px; margin: 0 0 16px; }
 .bar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
-dialog { width: 100%; max-width: 560px; max-height: 90%; margin: auto auto 0; border: 0; border-radius: 20px 20px 0 0; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--bg); color: var(--fg); }
+dialog { border: 0; padding: 0; color: var(--fg); }
 dialog:focus { outline: 0; }
-dialog::backdrop { background: rgba(0, 0, 0, .45); }
-@media (min-width: 600px) { dialog { max-width: 400px; margin: auto; border-radius: 20px; padding-bottom: 16px; } }
-@media (prefers-color-scheme: dark) { dialog { background: var(--fill); } }
-dialog .row { display: block; width: 100%; min-height: 50px; text-align: left; color: var(--fg); border-radius: 0; border-bottom: 1px solid var(--line); padding: 0 4px; }
-dialog .row.danger { color: var(--warn); }
-dialog .foot { display: flex; align-items: center; justify-content: space-between; color: var(--dim); font-size: 14px; padding: 8px 4px 0; }
-dialog .foot button { font-size: 14px; color: var(--dim); padding: 0; text-decoration: underline; }
-dialog p { margin: 8px 4px; }
-textarea { display: block; width: 100%; height: 9em; font: inherit; border: 1px solid var(--line); border-radius: 12px; background: transparent; color: inherit; padding: 10px 12px; }
-dialog .bar { justify-content: flex-end; }
+#menu { width: 270px; margin: calc(46px + var(--top)) max(12px, calc(50% - 292px)) auto auto; border-radius: 14px; background: var(--menu); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: 0 8px 40px rgba(0, 0, 0, .25); transform-origin: top right; }
+#menu::backdrop { background: rgba(0, 0, 0, .12); }
+#menu button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; text-align: left; color: var(--fg); border-radius: 0; border-bottom: .5px solid var(--line); padding: 6px 16px; }
+#menu button:last-child { border-bottom: 0; }
+#menu button:active { opacity: 1; background: var(--press); }
+#menu button:focus-visible { outline-offset: -2px; }
+#menu .danger { color: var(--warn); }
+#menu .gap { border-top: 8px solid var(--press); }
+#menu small { display: block; color: var(--dim); font-size: 13px; }
+#pasteBox { width: 100%; max-width: 600px; height: calc(100% - 24px - var(--top)); max-height: none; margin: auto auto 0; border-radius: 14px 14px 0 0; background: var(--bg); overflow: hidden; }
+#pasteBox[open] { display: flex; flex-direction: column; }
+#pasteBox::backdrop { background: rgba(0, 0, 0, .4); }
+@media (prefers-color-scheme: dark) { #pasteBox { background: #1c1c1e; } #pasteBox textarea { background: #2c2c2e; } }
+#sheetBar { position: relative; display: flex; justify-content: space-between; padding: 14px 4px 4px; touch-action: none; }
+#sheetBar::before { content: ''; position: absolute; top: 6px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: var(--line); }
+#sheetBar h2 { position: absolute; left: 90px; right: 90px; top: 25px; margin: 0; font-size: 17px; text-align: center; pointer-events: none; }
+#pasteAdd { font-weight: 600; }
+textarea { display: block; width: calc(100% - 32px); height: 12em; margin: 12px 16px; font: inherit; border: 0; border-radius: 12px; outline: 0; resize: none; background: var(--card); color: inherit; caret-color: var(--acc); padding: 12px 16px; }
+textarea:focus-visible { outline: 0; }
+#pasteHint { color: var(--dim); font-size: 13px; margin: 0 32px; }
 
-#toast { position: fixed; z-index: 2; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; width: max-content; max-width: calc(100% - 32px); background: var(--fg); color: var(--bg); border-radius: 14px; padding: 0 16px; min-height: 48px; font-size: 16px; visibility: hidden; opacity: 0; transition: opacity .15s, visibility .15s; }
+#toast { position: fixed; z-index: 3; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; width: max-content; max-width: calc(100% - 32px); background: #2c2c2e; color: #fff; border-radius: 24px; padding: 0 20px; min-height: 48px; font-size: 16px; visibility: hidden; opacity: 0; transition: opacity .15s, visibility .15s; }
 #toast.on { visibility: visible; opacity: 1; }
-#toast button { color: inherit; font-weight: 600; text-decoration: underline; margin-right: -12px; }
-@media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
+#toast button { color: #7ddc82; font-weight: 600; margin-right: -12px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  #menu[open] { animation: pop .18s ease-out; }
+  #pasteBox[open] { animation: rise .3s cubic-bezier(.2, .8, .2, 1); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@keyframes pop { from { opacity: 0; transform: scale(.6); } }
+@keyframes rise { from { transform: translateY(100%); } }
 </style>
 </head>
 <body>
 <main>
   <header>
-    <div class="title">
-      <h1>Nákup</h1>
-      <button id="menuBtn" class="icon" aria-label="Nabídka" aria-haspopup="dialog">
-        <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>
-      </button>
-    </div>
-    <form id="add" autocomplete="off">
+    <span aria-hidden="true">Nákup</span>
+    <button id="menuBtn" class="icon" aria-label="Nabídka" aria-haspopup="dialog">
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>
+    </button>
+  </header>
+  <h1>Nákup</h1>
+  <form id="add" autocomplete="off">
+    <div id="field">
       <input id="new" type="text" placeholder="Co koupit?" aria-label="Nová položka" enterkeyhint="done" autocapitalize="sentences">
       <button type="submit" class="icon main" aria-label="Přidat">
-        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
       </button>
-    </form>
-  </header>
+    </div>
+  </form>
   <div id="banner" hidden></div>
   <ul id="list"></ul>
-  <p id="empty"></p>
+  <div id="empty"><img src="favicon.svg" width="112" height="112" alt=""><p id="emptyText"></p></div>
   <section id="doneBox">
     <div id="doneHead">
       <h2 id="doneCount"></h2>
@@ -105,25 +142,26 @@ dialog .bar { justify-content: flex-end; }
 <div id="toast"><span id="msg" role="status"></span><button id="undo">Vrátit</button></div>
 
 <dialog id="menu" tabindex="-1" aria-label="Nabídka">
-  <button class="row" id="share">Sdílet seznam</button>
-  <button class="row" id="copyLink">Kopírovat odkaz</button>
-  <button class="row" id="copyText">Kopírovat jako text</button>
-  <button class="row" id="pasteOpen">Vložit více položek</button>
-  <button class="row danger" id="clearAll">Smazat celý seznam</button>
-  <div class="foot"><span id="ver"></span><button id="refresh">Vynutit aktualizaci aplikace</button></div>
+  <button id="share">Sdílet seznam<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 6.5l4-4 4 4M8 10H5v11h14V10h-3"/></svg></button>
+  <button id="copyLink">Kopírovat odkaz<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l1-1"/></svg></button>
+  <button id="copyText">Kopírovat jako text<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 8h11v13H9zM15 8V3H4v13h5"/></svg></button>
+  <button id="pasteOpen">Vložit více položek<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h9M4 18h9M18 12v8M14 16h8"/></svg></button>
+  <button id="clearAll" class="danger">Smazat celý seznam<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/></svg></button>
+  <button id="refresh" class="gap"><span>Vynutit aktualizaci<small id="ver"></small></span><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v5h-5"/></svg></button>
 </dialog>
 
 <dialog id="pasteBox" aria-labelledby="pasteLabel">
-  <p id="pasteLabel"></p>
-  <textarea id="paste" aria-labelledby="pasteLabel"></textarea>
-  <div class="bar">
-    <button id="pasteClose">Zavřít</button>
-    <button id="pasteAdd" class="main">Přidat</button>
+  <div id="sheetBar">
+    <button id="pasteClose">Zrušit</button>
+    <h2 id="pasteLabel"></h2>
+    <button id="pasteAdd">Přidat</button>
   </div>
+  <textarea id="paste" aria-labelledby="pasteLabel"></textarea>
+  <p id="pasteHint">Každá položka na samostatném řádku.</p>
 </dialog>
 <script>
 'use strict';
-const VERSION = '4';
+const VERSION = '5';
 const KEY = 'nakupni-seznam';
 const $ = id => document.getElementById(id);
 let items = [];
@@ -155,6 +193,71 @@ function replaceItems(next, text) {
   save(); render();
 }
 
+const DEL_WIDTH = 88;
+const touchUi = matchMedia('(hover: none)');
+let openRow = null;
+
+function slide(li, x) {
+  li.classList.add('settle');
+  li.classList.toggle('swiped', x < 0);
+  li.style.setProperty('--x', x + 'px');
+  if (x) openRow = li;
+  else {
+    li.style.removeProperty('--x');
+    if (openRow === li) openRow = null;
+  }
+}
+
+// Swipe left to reveal the delete button, swipe most of the way to delete at once.
+function swipeable(li, front, onDelete) {
+  let start = null;
+  let swiping = false;
+  let x = 0;
+  front.addEventListener('pointerdown', e => {
+    if (!touchUi.matches || !e.isPrimary) return;
+    start = { px: e.clientX, py: e.clientY, x: openRow === li ? -DEL_WIDTH : 0 };
+    swiping = false;
+  });
+  front.addEventListener('pointermove', e => {
+    if (!start || !e.isPrimary) return;
+    const dx = e.clientX - start.px;
+    if (!swiping) {
+      if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(e.clientY - start.py)) return;
+      swiping = true;
+      start.px = e.clientX;
+      front.setPointerCapture(e.pointerId);
+      li.classList.remove('settle');
+      li.classList.add('swiped');
+      return;
+    }
+    x = Math.min(0, start.x + dx);
+    li.style.setProperty('--x', x + 'px');
+  });
+  const end = e => {
+    if (!start || !e.isPrimary) return;
+    start = null;
+    if (!swiping) return;
+    if (e.type === 'pointerup' && x < -li.offsetWidth * .55) onDelete();
+    else slide(li, e.type === 'pointerup' && x < -DEL_WIDTH / 2 ? -DEL_WIDTH : 0);
+  };
+  front.addEventListener('pointerup', end);
+  front.addEventListener('pointercancel', end);
+  front.addEventListener('click', e => {
+    if (swiping) e.preventDefault();
+    swiping = false;
+  }, true);
+}
+
+function remove(li, it) {
+  if (li.inert) return;
+  li.inert = true;
+  const commit = () => replaceItems(items.filter(i => i !== it), 'Smazáno');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return commit();
+  if (touchUi.matches) slide(li, -li.offsetWidth);
+  li.animate([{ height: li.offsetHeight + 'px' }, { height: 0 }], { duration: 220, easing: 'ease-in-out', fill: 'forwards' });
+  setTimeout(commit, 220);
+}
+
 function row(it) {
   const li = document.createElement('li');
   const lb = document.createElement('label');
@@ -169,22 +272,27 @@ function row(it) {
   const sp = document.createElement('span');
   sp.textContent = it.t;
   lb.append(cb, sp);
+  const front = document.createElement('div');
+  front.className = 'front';
+  front.append(lb);
   const del = document.createElement('button');
-  del.className = 'icon';
-  del.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  del.className = 'del';
+  del.innerHTML = '<span>Smazat</span><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   del.setAttribute('aria-label', 'Smazat: ' + it.t);
-  del.onclick = () => replaceItems(items.filter(i => i !== it), 'Smazáno');
-  li.append(lb, del);
+  del.onclick = () => remove(li, it);
+  li.append(del, front);
+  swipeable(li, front, () => remove(li, it));
   return li;
 }
 
 function render() {
+  openRow = null;
   const todo = items.filter(i => !i.d);
   const done = items.filter(i => i.d);
   $('list').replaceChildren(...todo.map(row));
   $('done').replaceChildren(...done.map(row));
   $('empty').hidden = todo.length > 0;
-  $('empty').textContent = done.length ? 'Všechno je v košíku' : 'Seznam je prázdný';
+  $('emptyText').textContent = done.length ? 'Všechno je v košíku' : 'Seznam je prázdný';
   $('doneBox').hidden = !done.length;
   $('doneCount').textContent = 'V košíku (' + done.length + ')';
   ['copyText', 'copyLink', 'clearAll'].forEach(id => $(id).hidden = !items.length);
@@ -233,7 +341,9 @@ function fromHash() {
 function openPaste(label, text) {
   $('pasteLabel').textContent = label;
   $('paste').value = text;
-  $('pasteAdd').hidden = !!text;
+  $('pasteAdd').hidden = $('pasteHint').hidden = !!text;
+  $('pasteClose').textContent = text ? 'Zavřít' : 'Zrušit';
+  $('pasteBox').style.transform = '';
   $('pasteBox').showModal();
   $('paste').focus();
   $('paste').select();
@@ -241,7 +351,7 @@ function openPaste(label, text) {
 
 async function copy(text, ok) {
   try { await navigator.clipboard.writeText(text); say(ok); }
-  catch (e) { openPaste('Zkopírujte ručně:', text); }
+  catch (e) { openPaste('Zkopírujte ručně', text); }
 }
 
 function offerImport(incoming) {
@@ -307,9 +417,41 @@ const menuItem = (id, fn) => $(id).onclick = () => { $('menu').close(); fn(); };
 menuItem('share', () => navigator.share({ title: 'Nákupní seznam', text: toText() + '\n\n' + toLink() }).catch(() => {}));
 menuItem('copyLink', () => copy(toLink(), 'Odkaz zkopírován'));
 menuItem('copyText', () => copy(toText(), 'Text zkopírován'));
-menuItem('pasteOpen', () => openPaste('Jedna položka na řádek:', ''));
+menuItem('pasteOpen', () => openPaste('Vložit položky', ''));
 menuItem('clearAll', () => replaceItems([], 'Seznam smazán'));
 menuItem('refresh', forceRefresh);
+
+// While a row is open, a touch elsewhere only closes it.
+let swallowClick = false;
+document.addEventListener('pointerdown', e => {
+  swallowClick = !!openRow && !e.target.closest('.del');
+  if (swallowClick && !openRow.contains(e.target)) slide(openRow, 0);
+});
+document.addEventListener('click', e => {
+  if (!swallowClick) return;
+  swallowClick = false;
+  e.preventDefault();
+  e.stopPropagation();
+  if (openRow && e.target.closest('li') === openRow) slide(openRow, 0);
+}, true);
+
+let sheetStart = null;
+$('sheetBar').onpointerdown = e => {
+  if (e.isPrimary && !e.target.closest('button')) {
+    sheetStart = e.clientY;
+    $('sheetBar').setPointerCapture(e.pointerId);
+  }
+};
+$('sheetBar').onpointermove = e => {
+  if (sheetStart !== null) $('pasteBox').style.transform = 'translateY(' + Math.max(0, e.clientY - sheetStart) + 'px)';
+};
+$('sheetBar').onpointerup = $('sheetBar').onpointercancel = e => {
+  if (sheetStart === null) return;
+  if (e.type === 'pointerup' && e.clientY - sheetStart > 100) $('pasteBox').close();
+  $('pasteBox').style.transform = '';
+  sheetStart = null;
+};
+addEventListener('scroll', () => document.body.classList.toggle('scrolled', scrollY > 36), { passive: true });
 
 $('pasteClose').onclick = () => $('pasteBox').close();
 $('pasteAdd').onclick = () => {

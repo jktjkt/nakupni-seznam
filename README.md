@@ -1,4 +1,4 @@
-# Nákupní seznam
+# Shopping list
 
 This is vibe-coded personal slop.
 It is a shopping list for exactly one household, written by an AI and barely looked at by a human.
@@ -12,5 +12,5 @@ Please move along.
 - A list can be shared as text or as a link (`#l=...`), which offers to add to or replace the current list when opened.
 - The service worker is there only so that the app opens without a signal in the shop.
 - When changing any file the app serves, bump `CACHE` in `sw.js` and `VERSION` in `index.html`.
-- If an old version is stuck, use "Vynutit aktualizaci aplikace" in the ⋯ menu, which drops the service worker and its cache and reloads the page.
+- If an old version is stuck, use "Vynutit aktualizaci" (force update) in the ⋯ menu, which drops the service worker and its cache and reloads the page.
 - It is deployed by GitHub Pages from the root of the `master` branch.
