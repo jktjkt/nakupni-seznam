@@ -51,6 +51,10 @@ for (const [m, label, wait] of [['dead', 'without a signal', 1500], ['error', 'w
   check('opens ' + label, await opens(wait));
 }
 server.closeAllConnections();
+mode = 'dead';
+send('Page.navigate', { url: 'http://127.0.0.1:8768/?z=oPuCGEZsKcxkPNb2BB96O0JWFAVJvAx' });
+await sleep(1500);
+check('a shared link opens without a signal', await run('$("banner").textContent.includes("2 položky")'));
 mode = 'moved';
 await opens(1500);
 check('follows a redirect to a new address', await run('location.search') === '?moved');

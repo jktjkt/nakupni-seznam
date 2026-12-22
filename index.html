@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta name="description" content="Jednoduchý nákupní seznam. Klepnutím ho otevřete.">
-<!-- No og:url: some apps would share it in place of the real link and lose the list after the #. -->
+<!-- No og:url: some apps would share it in place of the real link and lose the list in it. -->
 <meta property="og:type" content="website">
 <meta property="og:locale" content="cs_CZ">
 <meta property="og:site_name" content="Nákupní seznam">
@@ -179,7 +179,7 @@ textarea:focus-visible { outline: 0; }
 </dialog>
 <script>
 'use strict';
-const VERSION = '11';
+const VERSION = '12';
 const KEY = 'nakupni-seznam';
 const $ = id => document.getElementById(id);
 let items = [];
@@ -409,7 +409,7 @@ function parseLines(text) {
   }).filter(i => i.t);
 }
 function isOwnAddress(s) {
-  return s.replace(/^https?:\/\//, '').split('#')[0] === location.host + location.pathname;
+  return s.replace(/^https?:\/\//, '').split(/[?#]/)[0] === location.host + location.pathname;
 }
 function addLines(text) {
   const added = parseLines(text);
@@ -561,10 +561,10 @@ function decodeList(s) {
   return bytes && hash24(bytes).every((b, i) => b === data[i]) ? new TextDecoder().decode(bytes) : null;
 }
 function toLink() {
-  return location.origin + location.pathname + '#z' + encodeList(items.map(i => (i.d ? '1' : '0') + i.t).join('\n'));
+  return location.origin + location.pathname + '?z=' + encodeList(items.map(i => (i.d ? '1' : '0') + i.t).join('\n'));
 }
-// Links used to be #l= and base64, then #s= with a checksum in front.
-const LINK = /:\/\/\S*#z([0-9A-Za-z]*)|#([ls])=([\w-]*)/;
+// A query, because iOS apps cut links after a #. Links used to be #z, and before that #s= and #l= with base64.
+const LINK = /:\/\/[^\s?#]*\/(?:index\.html)?(?:\?z=|\S*#z)([0-9A-Za-z]*)|#([ls])=([\w-]*)/;
 const SUM_LENGTH = 7;
 function fromLink(text) {
   const [, packed, kind, data] = text.match(LINK);
@@ -582,7 +582,7 @@ function receive(text) {
   let incoming = LINK.test(text) ? fromLink(text) : parseLines(text);
   if (!incoming) {
     // Shared messages carry the list as text too, which helps if the link is damaged.
-    const [before, after] = text.split(/\S*(?::\/\/\S*#z|#[ls]=)\S*/).map(parseLines);
+    const [before, after] = text.split(/\S*(?::\/\/\S*(?:\?z=|#z)|#[ls]=)\S*/).map(parseLines);
     if (before.length) incoming = before;
     else if (after.length) incoming = after;
   }
@@ -671,6 +671,7 @@ async function forceRefresh() {
   } catch (e) {}
   const u = new URL(location.href);
   u.hash = '';
+  u.searchParams.delete('z');
   u.searchParams.set('r', Date.now());
   location.replace(u.toString());
 }
@@ -752,7 +753,7 @@ $('pasteAdd').onclick = () => {
   if (n) say('Přidáno: ' + plural(n));
 };
 function openHash() {
-  if (/^#[ls]$/.test(location.hash)) {
+  if (/^#[ls]$/.test(location.hash) || location.search === '?z') {
     history.replaceState(null, '', location.pathname);
     return say('Odkaz je poškozený, zkopírujte celou zprávu');
   }
